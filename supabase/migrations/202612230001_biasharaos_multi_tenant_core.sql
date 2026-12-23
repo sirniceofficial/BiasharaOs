@@ -274,20 +274,71 @@ create policy member_owner_manage on public.business_members for all to authenti
 using (private.has_business_role(business_id,array['owner']))
 with check (private.has_business_role(business_id,array['owner']));
 
-do $$
-declare t text;
-begin
-  foreach t in array array[
-    'suppliers','products','purchase_orders','purchase_order_items','goods_receipts',
-    'goods_receipt_items','customers','customer_credit','credit_repayments',
-    'daily_closings','staff_audit_events'
-  ] loop
-    execute format(
-      'create policy %I on public.%I for all to authenticated using (private.is_business_member(business_id)) with check (private.is_business_member(business_id))',
-      t || '_tenant_access', t
-    );
-  end loop;
-end $$;
+-- Read access is tenant-scoped; writes are additionally role-scoped.
+create policy suppliers_read on public.suppliers for select to authenticated
+using (private.is_business_member(business_id));
+create policy suppliers_write on public.suppliers for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy products_read on public.products for select to authenticated
+using (private.is_business_member(business_id));
+create policy products_write on public.products for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy purchase_orders_read on public.purchase_orders for select to authenticated
+using (private.is_business_member(business_id));
+create policy purchase_orders_write on public.purchase_orders for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy purchase_order_items_read on public.purchase_order_items for select to authenticated
+using (private.is_business_member(business_id));
+create policy purchase_order_items_write on public.purchase_order_items for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy goods_receipts_read on public.goods_receipts for select to authenticated
+using (private.is_business_member(business_id));
+create policy goods_receipts_write on public.goods_receipts for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy goods_receipt_items_read on public.goods_receipt_items for select to authenticated
+using (private.is_business_member(business_id));
+create policy goods_receipt_items_write on public.goods_receipt_items for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
+
+create policy customers_read on public.customers for select to authenticated
+using (private.is_business_member(business_id));
+create policy customers_write on public.customers for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier','accountant']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier','accountant']));
+
+create policy customer_credit_read on public.customer_credit for select to authenticated
+using (private.is_business_member(business_id));
+create policy customer_credit_write on public.customer_credit for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier','accountant']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier','accountant']));
+
+create policy credit_repayments_read on public.credit_repayments for select to authenticated
+using (private.is_business_member(business_id));
+create policy credit_repayments_write on public.credit_repayments for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier','accountant']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier','accountant']));
+
+create policy daily_closings_read on public.daily_closings for select to authenticated
+using (private.has_business_role(business_id,array['owner','manager','accountant']));
+create policy daily_closings_write on public.daily_closings for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','accountant']))
+with check (private.has_business_role(business_id,array['owner','manager','accountant']));
+
+create policy staff_audit_read on public.staff_audit_events for select to authenticated
+using (private.has_business_role(business_id,array['owner','manager']));
+create policy staff_audit_insert on public.staff_audit_events for insert to authenticated
+with check (private.is_business_member(business_id));
 
 grant select, update on public.businesses to authenticated;
 grant select, insert, update, delete on public.business_members to authenticated;
