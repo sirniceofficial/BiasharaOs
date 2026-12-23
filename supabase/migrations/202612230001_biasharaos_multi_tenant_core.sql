@@ -271,8 +271,8 @@ with check (private.has_business_role(id,array['owner','manager']));
 create policy member_read on public.business_members for select to authenticated
 using (private.is_business_member(business_id));
 create policy member_owner_manage on public.business_members for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager']))
-with check (private.has_business_role(business_id,array['owner','manager']));
+using (private.has_business_role(business_id,array['owner']))
+with check (private.has_business_role(business_id,array['owner']));
 
 do $$
 declare t text;
