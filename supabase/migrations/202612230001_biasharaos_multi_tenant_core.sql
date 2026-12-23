@@ -117,6 +117,65 @@ create table if not exists public.products (
   unique (business_id,sku)
 );
 
+-- Sales retain price/cost snapshots and client transaction IDs for offline-safe deduplication.
+create table if not exists public.sales (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  client_transaction_id uuid not null,
+  receipt_number text not null,
+  status text not null default 'completed' check (status in ('completed','void')),
+  cashier_user_id uuid not null default auth.uid() references auth.users(id),
+  sold_at timestamptz not null default now(),
+  subtotal numeric(14,2) not null check (subtotal >= 0),
+  discount numeric(14,2) not null default 0 check (discount >= 0),
+  total numeric(14,2) not null check (total >= 0),
+  unique (business_id,id),
+  unique (business_id,client_transaction_id),
+  unique (business_id,receipt_number)
+);
+
+create table if not exists public.sale_items (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  sale_id uuid not null,
+  product_id uuid not null,
+  product_name_snapshot text not null,
+  quantity numeric(14,3) not null check (quantity > 0),
+  unit_cost_snapshot numeric(14,2) not null check (unit_cost_snapshot >= 0),
+  unit_price_snapshot numeric(14,2) not null check (unit_price_snapshot >= 0),
+  line_total numeric(14,2) not null check (line_total >= 0),
+  foreign key (business_id,sale_id) references public.sales(business_id,id) on delete cascade,
+  foreign key (business_id,product_id) references public.products(business_id,id)
+);
+
+create or replace function private.apply_sale_stock()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  update public.products
+  set stock_qty = stock_qty - new.quantity, updated_at = now()
+  where id = new.product_id and business_id = new.business_id
+    and stock_qty >= new.quantity;
+  if not found then raise exception 'Insufficient stock or product not found'; end if;
+  return new;
+end;
+$;
+revoke all on function private.apply_sale_stock() from public, anon, authenticated;
+drop trigger if exists sale_item_stock_deduction on public.sale_items;
+create trigger sale_item_stock_deduction after insert on public.sale_items
+for each row execute function private.apply_sale_stock();
+
+create table if not exists public.sale_payments (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  sale_id uuid not null,
+  method text not null check (method in ('cash','mpesa','card','bank','credit')),
+  amount numeric(14,2) not null check (amount > 0),
+  mpesa_receipt text,
+  paid_at timestamptz not null default now(),
+  foreign key (business_id,sale_id) references public.sales(business_id,id) on delete cascade
+);
+
 create table if not exists public.purchase_orders (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
@@ -256,7 +315,7 @@ begin
   foreach t in array array[
     'businesses','business_members','suppliers','products','purchase_orders',
     'purchase_order_items','goods_receipts','goods_receipt_items','customers',
-    'customer_credit','credit_repayments','daily_closings','staff_audit_events'
+    'customer_credit','credit_repayments','sales','sale_items','sale_payments','daily_closings','staff_audit_events'
   ] loop
     execute format('alter table public.%I enable row level security', t);
   end loop;
@@ -329,6 +388,22 @@ create policy credit_repayments_write on public.credit_repayments for all to aut
 using (private.has_business_role(business_id,array['owner','manager','cashier','accountant']))
 with check (private.has_business_role(business_id,array['owner','manager','cashier','accountant']));
 
+create policy sales_read on public.sales for select to authenticated
+using (private.is_business_member(business_id));
+create policy sales_write on public.sales for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier']));
+create policy sale_items_read on public.sale_items for select to authenticated
+using (private.is_business_member(business_id));
+create policy sale_items_write on public.sale_items for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier']));
+create policy sale_payments_read on public.sale_payments for select to authenticated
+using (private.is_business_member(business_id));
+create policy sale_payments_write on public.sale_payments for all to authenticated
+using (private.has_business_role(business_id,array['owner','manager','cashier']))
+with check (private.has_business_role(business_id,array['owner','manager','cashier']));
+
 create policy daily_closings_read on public.daily_closings for select to authenticated
 using (private.has_business_role(business_id,array['owner','manager','accountant']));
 create policy daily_closings_write on public.daily_closings for all to authenticated
@@ -345,7 +420,8 @@ grant select, insert, update, delete on public.business_members to authenticated
 grant select, insert, update, delete on public.suppliers, public.products,
   public.purchase_orders, public.purchase_order_items, public.goods_receipts,
   public.goods_receipt_items, public.customers, public.customer_credit,
-  public.credit_repayments, public.daily_closings, public.staff_audit_events
+  public.credit_repayments, public.sales, public.sale_items, public.sale_payments,
+  public.daily_closings, public.staff_audit_events
 to authenticated;
 
 commit;
