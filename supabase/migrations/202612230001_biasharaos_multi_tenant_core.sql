@@ -390,18 +390,15 @@ with check (private.has_business_role(business_id,array['owner','manager','cashi
 
 create policy sales_read on public.sales for select to authenticated
 using (private.is_business_member(business_id));
-create policy sales_write on public.sales for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','cashier']))
+create policy sales_write on public.sales for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','cashier']));
 create policy sale_items_read on public.sale_items for select to authenticated
 using (private.is_business_member(business_id));
-create policy sale_items_write on public.sale_items for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','cashier']))
+create policy sale_items_write on public.sale_items for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','cashier']));
 create policy sale_payments_read on public.sale_payments for select to authenticated
 using (private.is_business_member(business_id));
-create policy sale_payments_write on public.sale_payments for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','cashier']))
+create policy sale_payments_write on public.sale_payments for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','cashier']));
 
 create policy daily_closings_read on public.daily_closings for select to authenticated
