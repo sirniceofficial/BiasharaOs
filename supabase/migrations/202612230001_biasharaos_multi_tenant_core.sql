@@ -360,14 +360,12 @@ with check (private.has_business_role(business_id,array['owner','manager','stock
 
 create policy goods_receipts_read on public.goods_receipts for select to authenticated
 using (private.is_business_member(business_id));
-create policy goods_receipts_write on public.goods_receipts for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+create policy goods_receipts_write on public.goods_receipts for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
 
 create policy goods_receipt_items_read on public.goods_receipt_items for select to authenticated
 using (private.is_business_member(business_id));
-create policy goods_receipt_items_write on public.goods_receipt_items for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','stock_clerk']))
+create policy goods_receipt_items_write on public.goods_receipt_items for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','stock_clerk']));
 
 create policy customers_read on public.customers for select to authenticated
@@ -384,8 +382,7 @@ with check (private.has_business_role(business_id,array['owner','manager','cashi
 
 create policy credit_repayments_read on public.credit_repayments for select to authenticated
 using (private.is_business_member(business_id));
-create policy credit_repayments_write on public.credit_repayments for all to authenticated
-using (private.has_business_role(business_id,array['owner','manager','cashier','accountant']))
+create policy credit_repayments_write on public.credit_repayments for insert to authenticated
 with check (private.has_business_role(business_id,array['owner','manager','cashier','accountant']));
 
 create policy sales_read on public.sales for select to authenticated
