@@ -150,7 +150,7 @@ create table if not exists public.sale_items (
 
 create or replace function private.apply_sale_stock()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   update public.products
   set stock_qty = stock_qty - new.quantity, updated_at = now()
@@ -159,7 +159,7 @@ begin
   if not found then raise exception 'Insufficient stock or product not found'; end if;
   return new;
 end;
-$;
+$$;
 revoke all on function private.apply_sale_stock() from public, anon, authenticated;
 drop trigger if exists sale_item_stock_deduction on public.sale_items;
 create trigger sale_item_stock_deduction after insert on public.sale_items
